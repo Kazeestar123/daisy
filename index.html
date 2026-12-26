@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daisy Bouquet</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #070709;
+      overflow: hidden;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    canvas {
+      max-width: 100vw;
+      max-height: 100vh;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene" width="750" height="850"></canvas>
+
+  <script>
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+
+    const W = canvas.width;
+    const H = canvas.height;
+    const cx0 = W / 2;
+    const cy0 = H / 2;
+
+    const ASCII_PETAL = ".:*+=%@";
+    const particles = [];
+    const petals = [];
+
+    function rand(min, max) {
+      return Math.random() * (max - min) + min;
+    }
+
+    function drawDot(x, y, r, color) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(cx0 + x, cy0 - y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawChar(x, y, ch, color, size = 9) {
+      ctx.fillStyle = color;
+      ctx.font = `${size}px monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(ch, cx0 + x, cy0 - y);
+    }
+
+    function drawStems() {
+      const stems = [
+        [-40, -140, -30, -320, 14],
+        [-20, -120, -15, -310, 12],
+        [0, -120, 0, -320, 12],
+        [20, -120, 15, -310, 12],
+        [40, -140, 30, -320, 14],
+        [-60, -90, -45, -280, 11],
+        [60, -90, 45, -280, 11],
+      ];
+      for (const [x1, y1, x2, y2, w] of stems) {
+        for (let i = 0; i <= 36; i++) {
+          const p = i / 36;
+          const x = x1 + (x2 - x1) * p + Math.sin(p * Math.PI) * 5;
+          const y = y1 + (y2 - y1) * p;
+          drawDot(x, y, (w - p * 3) / 2, i % 2 === 0 ? "#244722" : "#4d7c0f");
+          if (i % 5 === 0) drawChar(x, y, "|", "#a3e635", 8);
+        }
+      }
+    }
+
+    function drawLeaves() {
+      const leaves = [
+        [-110, -50, 140, 35],
+        [110, -50, 40, 35],
+        [-70, 40, 160, 25],
+        [70, 40, 20, 25],
+        [-130, 50, 150, 30],
+        [130, 50, 30, 30],
+      ];
+      for (const [lx, ly, deg, len] of leaves) {
+        const ang = (deg * Math.PI) / 180;
+        const perp = ang + Math.PI / 2;
+        for (let s = 5; s < len; s += 2) {
+          const p = s / len;
+          const lw = 12 * Math.sin(p * Math.PI);
+          const px = lx + s * Math.cos(ang);
+          const py = ly + s * Math.sin(ang);
+          for (let w = -lw; w <= lw; w += 2.5) {
+            drawDot(
+              px + w * Math.cos(perp),
+              py + w * Math.sin(perp),
+              1.6,
+              Math.abs(w) > lw * 0.5 ? "#2b5329" : "#4d7c0f"
+            );
+          }
+        }
+      }
+    }
+
+    function drawDaisy(cx, cy, scale = 1, tilt = 0) {
+      const numPetals = 24;
+      const baseLen = 68 * scale;
+      const baseW = 10 * scale;
+
+      for (let layer = 0; layer < 2; layer++) {
+        const len = layer === 0 ? baseLen : baseLen * 0.88;
+        const count = layer === 0 ? numPetals : numPetals - 2;
+        const offset = layer === 0 ? 0 : 180 / count;
+
+        for (let i = 0; i < count; i++) {
+          const ang = ((i * (360 / count) + tilt + offset) * Math.PI) / 180;
+          const perp = ang + Math.PI / 2;
+
+          for (let step = 6; step < len; step += 2.5) {
+            const p = step / len;
+            const w = baseW * Math.sin(p * Math.PI) * (1.05 - 0.15 * p);
+            const px = cx + step * Math.cos(ang);
+            const py = cy + step * Math.sin(ang);
+
+            const col = p < 0.35 ? "#fde68a" : p < 0.65 ? "#fff8e7" : "#ffffff";
+            for (let ow = -w / 2; ow <= w / 2; ow += 2) {
+              drawDot(px + ow * Math.cos(perp), py + ow * Math.sin(perp), 1.5, col);
+            }
+            if (step % 15 < 2.5) {
+              drawChar(px, py, ASCII_PETAL[Math.floor(rand(0, 4))], "#e5e7eb", 7);
+            }
+          }
+        }
+      }
+
+      const discR = 23 * scale;
+      for (let r = discR; r > 0; r -= 1.5) {
+        const ratio = r / discR;
+        const col = ratio < 0.35 ? "#78350f" : ratio < 0.75 ? "#d97706" : "#f59e0b";
+        const pts = Math.max(1, Math.floor(2 * Math.PI * r * 0.8));
+        for (let p = 0; p < pts; p++) {
+          const a = (p / pts) * Math.PI * 2;
+          drawDot(cx + r * Math.cos(a) * 1.05, cy + r * Math.sin(a) * 0.95, 1.8, col);
+        }
+      }
+    }
+
+    function drawRibbon() {
+      for (const side of [-1, 1]) {
+        for (let i = 0; i <= 50; i++) {
+          const p = i / 50;
+          const th = p * Math.PI * 2;
+          const x = side * 115 * Math.sin(p * Math.PI) * (1 + 0.25 * Math.cos(th));
+          const y = -190 + 70 * Math.sin(th) * Math.sin(p * Math.PI) - p * 12;
+          drawDot(x, y, 10 * (1 - p * 0.35), p > 0.3 && p < 0.6 ? "#fce8b3" : "#d9a05b");
+        }
+        for (let i = 0; i < 45; i++) {
+          const p = i / 45;
+          const x = side * (15 + 35 * p) + Math.sin(p * 4) * 16;
+          const y = -190 - p * 125;
+          drawDot(x, y, 10 * (1 - p * 0.3), i % 3 === 0 ? "#8c5824" : "#d9a05b");
+        }
+      }
+      drawDot(0, -190, 18, "#fce8b3");
+    }
+
+    const daisyPositions = [
+      [0, 180, 0.95, 10], [-85, 145, 0.9, 25], [85, 145, 0.9, -25],
+      [-150, 85, 0.85, 40], [150, 85, 0.85, -40], [-75, 45, 0.95, 15],
+      [75, 45, 0.95, -15], [0, 75, 1.05, 5], [-100, -25, 0.9, 30],
+      [100, -25, 0.9, -30], [-45, -20, 1.05, -10], [45, -20, 1.05, 10],
+      [0, -25, 1.15, 0],
+    ];
+
+    // Static bouquet offscreen canvas for fast animation
+    const baseCanvas = document.createElement("canvas");
+    baseCanvas.width = W;
+    baseCanvas.height = H;
+    const baseCtx = baseCanvas.getContext("2d");
+
+    // Render base once using main ctx then snapshot
+    ctx.fillStyle = "#070709";
+    ctx.fillRect(0, 0, W, H);
+    drawStems();
+    drawLeaves();
+    for (const [x, y, s, t] of daisyPositions) drawDaisy(x, y, s, t);
+    drawRibbon();
+    baseCtx.drawImage(canvas, 0, 0);
+
+    for (let i = 0; i < 80; i++) {
+      particles.push({
+        x: rand(0, W), y: rand(0, H),
+        r: rand(0.8, 2.4), a: rand(0.2, 0.9), sp: rand(0.01, 0.04)
+      });
+    }
+    for (let i = 0; i < 14; i++) {
+      petals.push({
+        x: rand(120, W - 120), y: rand(-H, H),
+        vx: rand(-0.4, 0.4), vy: rand(0.5, 1.3), rot: rand(0, Math.PI * 2)
+      });
+    }
+
+    function animate() {
+      ctx.drawImage(baseCanvas, 0, 0);
+
+      for (const p of particles) {
+        p.a += p.sp;
+        ctx.fillStyle = `rgba(254, 240, 138, ${0.35 + 0.45 * Math.sin(p.a)})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (const pt of petals) {
+        pt.x += pt.vx + Math.sin(pt.y * 0.02) * 0.3;
+        pt.y += pt.vy;
+        pt.rot += 0.03;
+        if (pt.y > H + 20) { pt.y = -20; pt.x = rand(120, W - 120); }
+
+        ctx.save();
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(pt.rot);
+        ctx.fillStyle = "rgba(255, 248, 231, 0.85)";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 6, 2.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
